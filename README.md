@@ -47,3 +47,173 @@ python3 main.py --ticks 72 --seed 42
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## UML-диаграмма классов
+
+```mermaid
+classDiagram
+    class LightPhase {
+        <<enumeration>>
+        DAY
+        NIGHT
+    }
+
+    class AquariumEvent {
+        <<enumeration>>
+        NONE
+        OVERFEEDING
+        FILTER_FAILURE
+        ALGAE_BLOOM
+        HEATER_SPIKE
+    }
+
+    class WaterParameters {
+        -float _temperature
+        -float _ph
+        -float _oxygen
+        -float _ammonia
+        -float _light_level
+        -LightPhase _phase
+        +is_comfortable(temp_range, ph_range) bool
+    }
+
+    class EnvironmentController {
+        -int _ticks_per_day
+        +update_environment(env, tick) AquariumEvent
+    }
+
+    class DietStrategy {
+        <<abstract>>
+        +find_food(aquarium)* float
+    }
+
+    class PredatorStrategy {
+        +find_food(aquarium) float
+    }
+
+    class HerbivoreStrategy {
+        +find_food(aquarium) float
+    }
+
+    class OmnivoreStrategy {
+        +find_food(aquarium) float
+    }
+
+    class DetritivoreStrategy {
+        +find_food(aquarium) float
+    }
+
+    class Metabolism {
+        -float _energy
+        -float _hunger
+        +consume(nutrition) void
+        +spend(amount) void
+        +is_starving() bool
+    }
+
+    class Appearance {
+        -str _color
+        -float _size
+        +grow(delta) void
+        +fade() void
+    }
+
+    class AquaticEntity {
+        <<abstract>>
+        -str _name
+        -float _health
+        -int _age
+        -bool _is_alive
+        +live_tick(env) void
+        +get_species()* str
+    }
+
+    class Fish {
+        -float _max_size
+        +set_diet(strategy) void
+        +feed(aquarium) float
+        +grow(env) void
+    }
+
+    class Guppy
+    class Cichlid
+    class Angelfish
+
+    class Plant {
+        -float _biomass
+        +photosynthesize(light) float
+        +grow(env) void
+    }
+
+    class Algae
+    class Anubias
+
+    class Snail {
+        +clean(aquarium) float
+    }
+
+    class SpeciesFactory {
+        +create_entity(species, name)$ AquaticEntity
+        +get_available_species()$ list
+    }
+
+    class Aquarium {
+        -str _name
+        -float _volume
+        -float _food
+        -float _detritus
+        +add_entity(entity) void
+        +add_food(amount) void
+        +remove_dead() int
+        +step() dict
+        +get_statistics() dict
+    }
+
+    class SimulationLogger {
+        -bool _verbose
+        +log(message) void
+    }
+
+    class SimulationEngine {
+        -int _current_tick
+        +run_tick() dict
+        +run(ticks) list
+    }
+
+    class SimulationExporter {
+        +to_csv(history, filepath)$ void
+        +to_json(history, filepath)$ void
+    }
+
+    DietStrategy <|-- PredatorStrategy
+    DietStrategy <|-- HerbivoreStrategy
+    DietStrategy <|-- OmnivoreStrategy
+    DietStrategy <|-- DetritivoreStrategy
+
+    AquaticEntity <|-- Fish
+    AquaticEntity <|-- Plant
+    AquaticEntity <|-- Snail
+    Fish <|-- Guppy
+    Fish <|-- Cichlid
+    Fish <|-- Angelfish
+    Plant <|-- Algae
+    Plant <|-- Anubias
+
+    Fish *-- Metabolism : композиция
+    Fish *-- Appearance : композиция
+    Aquarium *-- WaterParameters : композиция
+
+    Aquarium o-- AquaticEntity : агрегация
+    Fish o-- DietStrategy : агрегация
+    Snail o-- DietStrategy : агрегация
+
+    SimulationEngine --> Aquarium : ассоциация
+    SimulationEngine --> EnvironmentController : ассоциация
+    SimulationEngine --> SimulationLogger : ассоциация
+    WaterParameters --> LightPhase : ассоциация
+
+    SpeciesFactory ..> AquaticEntity : зависимость
+    EnvironmentController ..> WaterParameters : зависимость
+    EnvironmentController ..> AquariumEvent : зависимость
+    DietStrategy ..> Aquarium : зависимость
+```
