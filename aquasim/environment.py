@@ -1,14 +1,16 @@
-"""EnvironmentController — суточный цикл и случайные события."""
+"""EnvironmentController — суточный цикл и случайные события среды."""
 from __future__ import annotations
 
 import math
 import random
 from typing import TYPE_CHECKING
 
-from .enums import AquariumEvent, LightPhase
+from .enums import LightPhase
+from .events import (AlgaeBloomEvent, AquariumEvent, FilterFailureEvent,
+                     HeaterSpikeEvent, NoEvent, RandomEnvironmentEvent)
 
 if TYPE_CHECKING:
-    from .water import WaterParameters
+    from .aquarium import Aquarium
 
 
 class EnvironmentController:
@@ -20,12 +22,19 @@ class EnvironmentController:
     def __init__(self, ticks_per_day: int = 24, seed: int | None = None) -> None:
         self._ticks_per_day = max(1, int(ticks_per_day))
         self._rng = random.Random(seed)
+        self._events: list[RandomEnvironmentEvent] = [
+            HeaterSpikeEvent(self._rng),
+            FilterFailureEvent(self._rng),
+            AlgaeBloomEvent(),
+        ]
 
     @property
     def ticks_per_day(self) -> int:
         return self._ticks_per_day
 
-    def update_environment(self, env: WaterParameters, tick: int) -> AquariumEvent:
+    def update_environment(self, aquarium: Aquarium, tick: int) -> AquariumEvent:
+        env = aquarium.water
+
         # 1. Суточный цикл освещения
         day_tick = tick % self._ticks_per_day
         day_ticks = max(1, int(self._ticks_per_day * self.DAY_FRACTION))
@@ -42,17 +51,15 @@ class EnvironmentController:
         env.oxygen = env.oxygen + (self.BASE_OXYGEN - env.oxygen) * 0.25
         env.pollute(-env.ammonia * 0.15)
 
-        # 3. Случайные события
+        # 3. Случайные события: контроллер лишь разыгрывает их и делегирует
+        #    применение самому событию (полиморфизм)
         roll = self._rng.random()
-        if roll < 0.03:
-            env.adjust_temperature(self._rng.uniform(3.0, 6.0))
-            return AquariumEvent.HEATER_SPIKE
-        if roll < 0.07:
-            env.consume_oxygen(self._rng.uniform(1.5, 3.0))
-            env.pollute(self._rng.uniform(0.3, 0.7))
-            return AquariumEvent.FILTER_FAILURE
-        if env.ammonia > 0.4 and env.light_level > 0.6 and roll < 0.2:
-            env.consume_oxygen(1.5)
-            env.adjust_ph(0.15)
-            return AquariumEvent.ALGAE_BLOOM
-        return AquariumEvent.NONE
+        cumulative = 0.0
+        for event in self._events:
+            if not event.is_possible(aquarium):
+                continue
+            cumulative += event.chance
+            if roll < cumulative:
+                event.apply(aquarium)
+                return event
+        return NoEvent()

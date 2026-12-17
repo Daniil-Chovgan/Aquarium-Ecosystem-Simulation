@@ -12,11 +12,13 @@
 - **Композиция:** `Metabolism` и `Appearance` внутри `Fish`, `WaterParameters` внутри `Aquarium`.
 - **Агрегация:** список `AquaticEntity` внутри `Aquarium`, объект `DietStrategy` внутри `Fish` и `Snail`.
 - **Ассоциация:** взаимодействие `SimulationEngine` с `Aquarium`, `EnvironmentController` и `SimulationLogger`.
+- **Полиморфизм событий:** вместо перечисления-идентификатора используется иерархия классов `AquariumEvent` → `NoEvent`, `OverfeedingEvent`, `RandomEnvironmentEvent` (`HeaterSpikeEvent`, `FilterFailureEvent`, `AlgaeBloomEvent`). Каждое событие само проверяет условие срабатывания, применяет своё воздействие и задаёт приоритет; движок, аквариум и контроллер среды не используют ветвлений по виду события.
 
 ## Структура проекта
-- `aquasim/enums.py` - перечисления `LightPhase` и `AquariumEvent`
+- `aquasim/enums.py` - перечисление `LightPhase`
+- `aquasim/events.py` - полиморфная иерархия событий аквариума и среды
 - `aquasim/water.py` - модель параметров воды
-- `aquasim/environment.py` - контроллер среды: суточный цикл и случайные события
+- `aquasim/environment.py` - контроллер среды: суточный цикл и розыгрыш случайных событий
 - `aquasim/metabolism.py`, `aquasim/appearance.py` - компоненты рыбы (метаболизм и внешний вид)
 - `aquasim/strategies.py` - стратегии добычи пищи
 - `aquasim/entities/` - обитатели: `base.py` (базовый класс), `fish.py`, `plants.py`, `snail.py`
@@ -59,12 +61,41 @@ classDiagram
     }
 
     class AquariumEvent {
-        <<enumeration>>
-        NONE
-        OVERFEEDING
-        FILTER_FAILURE
-        ALGAE_BLOOM
-        HEATER_SPIKE
+        <<abstract>>
+        +str code
+        +int priority
+        +apply(aquarium)* void
+        +is_triggered(aquarium) bool
+        +try_trigger(aquarium) bool
+    }
+
+    class NoEvent {
+        +apply(aquarium) void
+    }
+
+    class OverfeedingEvent {
+        +is_triggered(aquarium) bool
+        +apply(aquarium) void
+    }
+
+    class RandomEnvironmentEvent {
+        <<abstract>>
+        +float probability
+        +chance float
+        +is_possible(aquarium) bool
+    }
+
+    class HeaterSpikeEvent {
+        +apply(aquarium) void
+    }
+
+    class FilterFailureEvent {
+        +apply(aquarium) void
+    }
+
+    class AlgaeBloomEvent {
+        +is_possible(aquarium) bool
+        +apply(aquarium) void
     }
 
     class WaterParameters {
@@ -79,7 +110,8 @@ classDiagram
 
     class EnvironmentController {
         -int _ticks_per_day
-        +update_environment(env, tick) AquariumEvent
+        -RandomEnvironmentEvent[] _events
+        +update_environment(aquarium, tick) AquariumEvent
     }
 
     class DietStrategy {
@@ -162,9 +194,13 @@ classDiagram
         -float _volume
         -float _food
         -float _detritus
+        -AquariumEvent[] _local_events
+        -AquariumEvent _last_event
         +add_entity(entity) void
         +add_food(amount) void
+        +add_detritus(amount) void
         +remove_dead() int
+        +last_event AquariumEvent
         +step() dict
         +get_statistics() dict
     }
@@ -199,9 +235,18 @@ classDiagram
     Plant <|-- Algae
     Plant <|-- Anubias
 
+    AquariumEvent <|-- NoEvent
+    AquariumEvent <|-- OverfeedingEvent
+    AquariumEvent <|-- RandomEnvironmentEvent
+    RandomEnvironmentEvent <|-- HeaterSpikeEvent
+    RandomEnvironmentEvent <|-- FilterFailureEvent
+    RandomEnvironmentEvent <|-- AlgaeBloomEvent
+
     Fish *-- Metabolism : композиция
     Fish *-- Appearance : композиция
     Aquarium *-- WaterParameters : композиция
+    Aquarium o-- AquariumEvent : агрегация локальных событий
+    EnvironmentController o-- RandomEnvironmentEvent : агрегация
 
     Aquarium o-- AquaticEntity : агрегация
     Fish o-- DietStrategy : агрегация
@@ -215,5 +260,6 @@ classDiagram
     SpeciesFactory ..> AquaticEntity : зависимость
     EnvironmentController ..> WaterParameters : зависимость
     EnvironmentController ..> AquariumEvent : зависимость
+    AquariumEvent ..> Aquarium : зависимость
     DietStrategy ..> Aquarium : зависимость
 ```
