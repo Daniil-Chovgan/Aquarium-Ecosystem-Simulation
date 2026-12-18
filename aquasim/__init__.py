@@ -4,8 +4,11 @@ from .aquarium import Aquarium
 from .engine import SimulationEngine
 from .entities import (Algae, Angelfish, Anubias, AquaticEntity, Cichlid,
                        Fish, Guppy, Plant, Snail)
-from .enums import AquariumEvent, LightPhase
+from .enums import LightPhase
 from .environment import EnvironmentController
+from .events import (AlgaeBloomEvent, AquariumEvent, FilterFailureEvent,
+                     HeaterSpikeEvent, NoEvent, OverfeedingEvent,
+                     RandomEnvironmentEvent)
 from .exporter import SimulationExporter
 from .factory import SpeciesFactory
 from .logger import SimulationLogger
@@ -15,7 +18,9 @@ from .strategies import (DetritivoreStrategy, DietStrategy, HerbivoreStrategy,
 from .water import WaterParameters
 
 __all__ = [
-    "LightPhase", "AquariumEvent", "WaterParameters", "EnvironmentController",
+    "LightPhase", "AquariumEvent", "NoEvent", "OverfeedingEvent",
+    "RandomEnvironmentEvent", "HeaterSpikeEvent", "FilterFailureEvent",
+    "AlgaeBloomEvent", "WaterParameters", "EnvironmentController",
     "Metabolism", "Appearance", "DietStrategy", "PredatorStrategy",
     "HerbivoreStrategy", "OmnivoreStrategy", "DetritivoreStrategy",
     "AquaticEntity", "Fish", "Guppy", "Cichlid", "Angelfish",

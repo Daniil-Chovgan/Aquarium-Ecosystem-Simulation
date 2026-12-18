@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .entities import AquaticEntity, Fish, Plant, Snail
-from .enums import AquariumEvent
+from .events import AquariumEvent, NoEvent, OverfeedingEvent
 from .water import WaterParameters
 
 
@@ -15,6 +15,8 @@ class Aquarium:
         self._volume = max(1.0, volume)
         self._water = WaterParameters()          # композиция
         self._entities: list[AquaticEntity] = []  # агрегация
+        self._local_events: list[AquariumEvent] = [OverfeedingEvent()]
+        self._last_event: AquariumEvent = NoEvent()
         self._food = 0.0
         self._detritus = 0.0
 
@@ -59,6 +61,10 @@ class Aquarium:
     def overfeeding_threshold(self) -> float:
         return self._volume * 0.1
 
+    @property
+    def last_event(self) -> AquariumEvent:
+        return self._last_event
+
     # ---------- управление ----------
     def add_entity(self, entity: AquaticEntity) -> None:
         self._entities.append(entity)
@@ -66,6 +72,10 @@ class Aquarium:
     def add_food(self, amount: float) -> None:
         if amount > 0:
             self._food += amount
+
+    def add_detritus(self, amount: float) -> None:
+        if amount > 0:
+            self._detritus += amount
 
     def take_food(self, amount: float) -> float:
         taken = min(max(0.0, amount), self._food)
@@ -86,17 +96,12 @@ class Aquarium:
 
     # ---------- симуляция ----------
     def step(self) -> dict:
-        event = AquariumEvent.NONE
-
-        # Перекорм: лишний корм гниёт и портит воду
-        if self._food > self.overfeeding_threshold:
-            event = AquariumEvent.OVERFEEDING
-            excess = self._food - self.overfeeding_threshold
-            rotten = excess * 0.3
-            self._food -= rotten
-            self._detritus += rotten
-            self._water.pollute(rotten * 0.1)
-            self._water.consume_oxygen(rotten * 0.2)
+        # Локальные события сами проверяют условие и применяют себя
+        event: AquariumEvent = NoEvent()
+        for candidate in self._local_events:
+            if candidate.try_trigger(self) and candidate.priority >= event.priority:
+                event = candidate
+        self._last_event = event
 
         # Жизнь обитателей
         for entity in list(self._entities):
@@ -108,10 +113,10 @@ class Aquarium:
             if isinstance(entity, Fish):
                 entity.feed(self)
                 entity.grow(self._water)
-                self._detritus += self.DETRITUS_PER_FISH
+                self.add_detritus(self.DETRITUS_PER_FISH)
             elif isinstance(entity, Snail):
                 entity.clean(self)
-                self._detritus += self.DETRITUS_PER_FISH * 0.5
+                self.add_detritus(self.DETRITUS_PER_FISH * 0.5)
             # Plant.grow вызывается внутри Plant.live_tick
 
         # Минерализация детрита
@@ -123,7 +128,7 @@ class Aquarium:
         self.remove_dead()
 
         stats = self.get_statistics()
-        stats["event"] = event.value
+        stats["event"] = event.code
         return stats
 
     def get_statistics(self) -> dict:

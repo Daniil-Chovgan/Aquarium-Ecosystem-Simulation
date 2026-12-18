@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .enums import AquariumEvent
 from .environment import EnvironmentController
 from .logger import SimulationLogger
 
@@ -28,21 +27,19 @@ class SimulationEngine:
         return self._current_tick
 
     def run_tick(self) -> dict:
-        env_event = self._controller.update_environment(
-            self._aquarium.water, self._current_tick
-        )
+        env_event = self._controller.update_environment(self._aquarium, self._current_tick)
         stats = self._aquarium.step()
+        local_event = self._aquarium.last_event
 
-        # Локальное событие аквариума (перекорм) приоритетнее фонового
-        local_event = AquariumEvent(stats["event"])
-        event = local_event if local_event is not AquariumEvent.NONE else env_event
+        # Приоритет события задаётся самим событием, а не проверкой его вида
+        event = max((local_event, env_event), key=lambda e: e.priority)
 
         record = {"tick": self._current_tick, **stats}
-        record["event"] = event.value
-        record["env_event"] = env_event.value
+        record["event"] = event.code
+        record["env_event"] = env_event.code
 
         self._logger.log(
-            f"тик {record['tick']:>3} | {record['phase']:<5} | {event.value:<14} | "
+            f"тик {record['tick']:>3} | {record['phase']:<5} | {event.code:<14} | "
             f"обитателей: {record['entities']} | здоровье: {record['avg_health']:>6} | "
             f"T={record['temperature']}C pH={record['ph']} "
             f"O2={record['oxygen']} NH3={record['ammonia']}"
